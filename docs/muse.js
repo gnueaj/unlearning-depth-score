@@ -10,7 +10,7 @@
   const control = m => ["full", "retain"].includes(m.method);
   const format = (value, digits = 2) => value == null ? "–" : value.toFixed(digits);
   const description = m =>
-    `${label(m)} · Retain set ${format(m.retain)} · UDS ${format(m.uds, 4)}`;
+    `${label(m)} · Retain set ${format(m.retain)} · UDS ${format(m.uds, 3)}`;
   let results;
 
   function activate(tab, updateURL = true) {
@@ -129,7 +129,7 @@
       button.className = "muse-method";
       tr.insertCell().append(button);
       for (const metric of ["forget", "retain", "uds"]) {
-        tr.insertCell().textContent = format(m[metric], metric === "uds" ? 4 : 2);
+        tr.insertCell().textContent = format(m[metric], metric === "uds" ? 3 : 2);
       }
       tr.addEventListener("pointerenter", () => highlight(m));
       button.addEventListener("focus", () => highlight(m));
@@ -142,7 +142,7 @@
       const groups = m.by_answer_length;
       for (const [length, group] of [["1–5 words", groups.up_to_5_words], ["6+ words", groups.over_5_words]]) {
         const summary = document.createElement("div");
-        summary.textContent = `${length} · UDS ${format(group.uds, 4)} · ${group.valid}/${group.total} eligible`;
+        summary.textContent = `${length} · UDS ${format(group.uds, 3)} · ${group.valid}/${group.total} eligible`;
         cell.append(summary);
       }
       button.setAttribute("aria-controls", detail.id);
