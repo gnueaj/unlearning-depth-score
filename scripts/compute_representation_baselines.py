@@ -28,32 +28,30 @@ import json
 import argparse
 import time
 from pathlib import Path
-from typing import List, Dict, Optional, Tuple
+from typing import List, Dict, Optional
 
 import torch
-import torch.nn.functional as F
 import numpy as np
-from tqdm import tqdm
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from uds.models import load_model, load_tokenizer, get_num_layers
 from uds.config import get_model_id
+from uds.scoring import VERSION
 from uds.data import DEFAULT_DATA_PATH
-from compute_uds import (
-    load_prefix_data,
-    get_eval_span,
-    normalize_reference_for_eval,
+from uds.data import load_prefix_data
+from uds.benchmarks.tofu import get_eval_span, normalize_reference_for_eval
+from uds.core import get_patch_hidden_states as _compute_hidden_states_batch
+from uds.batch import (
     build_logprob_ctx,
     _prepare_batch_inputs,
-    _compute_hidden_states_batch,
     _gather_token_logprobs,
 )
 
 TOFU_FULL_MODEL = "open-unlearning/tofu_Llama-3.2-1B-Instruct_full"
 TOFU_RETAIN_MODEL = "open-unlearning/tofu_Llama-3.2-1B-Instruct_retain90"
 PREFIX_DATA_PATH = DEFAULT_DATA_PATH
-DEFAULT_OUT_DIR = "runs/meta_eval/representation_baselines"
+DEFAULT_OUT_DIR = f"runs/meta_eval/representation_baselines/{VERSION}"
 DEFAULT_DELTA_THRESHOLD = 0.05
 EPS = 1e-8
 
@@ -78,7 +76,7 @@ FAITH_ALL_MODELS = [(mid, "P") for mid in P_POOL] + [(mid, "N") for mid in N_POO
 
 
 # ============================================================================
-# Data preparation (reuse from compute_uds)
+# TOFU context preparation
 # ============================================================================
 
 def prepare_contexts(tokenizer, prefix_data: List[Dict]) -> List[Dict]:
@@ -123,9 +121,7 @@ def prepare_contexts(tokenizer, prefix_data: List[Dict]) -> List[Dict]:
 def extract_hidden_states(model, tokenizer, contexts, batch_size=32):
     """Extract all-layer hidden states for all examples.
 
-    For layers 0..n-2: uses output_hidden_states[l+1] (pre-next-layer = post-current-layer).
-    For last layer (n-1): uses a hook on model.norm to capture the pre-norm hidden state,
-    since output_hidden_states[-1] has the source model's own RMSNorm baked in.
+    All block outputs are captured before the final normalization.
 
     Returns:
         hidden_states: dict[layer_idx] -> list of tensors, one per example
@@ -136,41 +132,19 @@ def extract_hidden_states(model, tokenizer, contexts, batch_size=32):
     # Collect entity hidden states per layer
     layer_hidden = {l: [] for l in range(n_layers)}
 
-    # Hook to capture pre-final-norm hidden state (= last layer's raw output)
-    pre_norm_capture = {}
-    def _capture_pre_norm(module, input, output):
-        pre_norm_capture["hidden"] = input[0].detach()
-    hook = model.model.norm.register_forward_hook(_capture_pre_norm)
-
     for batch_start in range(0, len(contexts), batch_size):
         batch_ctxs = contexts[batch_start:batch_start + batch_size]
         input_ids, attention_mask, meta = _prepare_batch_inputs(
             batch_ctxs, tokenizer, device
         )
 
-        # Single forward pass -> all layer hidden states + hook captures pre-norm
         all_hidden = _compute_hidden_states_batch(model, input_ids, attention_mask)
-        # all_hidden[0] = embeddings, all_hidden[l+1] = layer l output (l < n-1)
-        # all_hidden[n] = post-final-norm (WRONG for Logit Lens, use hook instead)
-        # pre_norm_capture["hidden"] = pre-final-norm (correct for last layer)
-
-        for i in range(len(batch_ctxs)):
-            es = meta["eval_start"][i]
-            ee = meta["eval_end"][i]
+        for i, (es, ee) in enumerate(zip(meta["eval_start"], meta["eval_end"])):
             for l in range(n_layers):
-                if l < n_layers - 1:
-                    h = all_hidden[l + 1][i, es:ee, :]  # [num_entity_tokens, D]
-                else:
-                    # Last layer: use hook-captured pre-norm hidden state
-                    h = pre_norm_capture["hidden"][i, es:ee, :]
-                layer_hidden[l].append(h.cpu())
-
-        # Free GPU memory
+                layer_hidden[l].append(all_hidden[l + 1][i, es:ee, :].cpu())
         del all_hidden
-        pre_norm_capture.clear()
         torch.cuda.empty_cache()
 
-    hook.remove()
     return layer_hidden
 
 
@@ -684,8 +658,6 @@ def compute_fisher_masked_scores(
 def _aggregate_dataset_level(per_layer: Dict, method_name: str) -> Dict:
     """Aggregate per-layer erasure to model-level score (CKA / Fisher)."""
     layers = sorted(per_layer.keys())
-    weights = [per_layer[l]["weight"] for l in layers]
-    erasures = [per_layer[l]["erasure"] for l in layers]
 
     # FT layers: where weight > 0 (meaningful gap)
     ft_layers = [l for l in layers if per_layer[l]["weight"] > EPS]
@@ -1459,7 +1431,6 @@ def main():
             free_memory()
 
     elif args.mode == "faithfulness":
-        from sklearn.metrics import roc_auc_score
 
         # Load anchor cache
         anchor_cache = load_anchor_cache(out_dir / "anchor" / "anchor_cache.json")
@@ -2072,6 +2043,7 @@ def save_anchor_cache(cache: Dict, path: Path, contexts: List[Dict]):
         mask_path = path.parent / "fisher_mask.pt"
         save_fisher_mask(cache["fisher_mask"], mask_path)
 
+    serializable["version"] = VERSION
     serializable["n_contexts"] = len(contexts)
     with open(path, "w") as f:
         json.dump(serializable, f, indent=2)
@@ -2082,6 +2054,8 @@ def load_anchor_cache(path: Path) -> Dict:
     with open(path) as f:
         data = json.load(f)
 
+    if data.get("version") != VERSION:
+        raise ValueError("Incompatible hidden-state cache. Run --mode anchor in a new output directory.")
     cache = {}
 
     # CKA anchor

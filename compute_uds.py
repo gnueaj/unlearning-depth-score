@@ -31,7 +31,7 @@ from tqdm import tqdm
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from uds.models import load_model, load_tokenizer, get_num_layers
-from uds.core import generate_baseline
+from uds.core import generate_baseline, get_patch_hidden_states
 from uds.utils import set_seed, safe_mkdir, parse_layers
 from uds.config import get_model_id
 from uds.data import DEFAULT_DATA_PATH, load_prefix_data
@@ -276,7 +276,7 @@ def write_detailed_artifacts(out_dir: str, results: List[Dict], skipped_records:
 
 def _gather_token_logprobs(logits: torch.Tensor, labels: torch.Tensor) -> torch.Tensor:
     """Return log-prob for each label token. logits: [B, T, V], labels: [B, T]."""
-    log_probs = torch.log_softmax(logits, dim=-1)
+    log_probs = torch.log_softmax(logits.float(), dim=-1)
     return torch.gather(log_probs, dim=-1, index=labels.unsqueeze(-1)).squeeze(-1)
 
 
@@ -311,15 +311,7 @@ def _prepare_batch_inputs(batch_ctxs, tokenizer, device):
 
 
 def _compute_hidden_states_batch(model, input_ids, attention_mask):
-    """Compute all layer hidden states in a single forward pass."""
-    with torch.no_grad():
-        outputs = model(
-            input_ids,
-            attention_mask=attention_mask,
-            output_hidden_states=True
-        )
-    hidden_states = [hs.detach() for hs in outputs.hidden_states]
-    return hidden_states
+    return get_patch_hidden_states(model, input_ids, attention_mask)
 
 
 def compute_logprob_teacher_forcing_baseline_batch_with_inputs(
@@ -1004,6 +996,7 @@ def main():
         save_s1_cache = False
         if args.s1_cache:
             cache_cfg = {
+                "version": "pre-final-norm-fp32-v1",
                 "data_path": args.data_path,
                 "reference": "gt",
                 "reference_scope": "continuation",

@@ -39,11 +39,9 @@ import time
 import gc
 import subprocess
 from pathlib import Path
-from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 
 import torch
-from tqdm import tqdm
 from datasets import load_dataset
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -87,10 +85,12 @@ def load_precomputed_metrics(model_name: str) -> Optional[Dict[str, float]]:
     return _PRECOMPUTED_METRICS.get(model_name)
 
 # Import UDS computation utilities
-from compute_uds import load_prefix_data
+from uds.data import load_prefix_data
+from uds.scoring import write_json
 from scripts.meta_eval_faithfulness import (
     prepare_all_examples,
     compute_s1_cache,
+    versioned_s1_path,
     compute_uds_for_model,
     TOFU_FULL_MODEL,
     TOFU_RETAIN_MODEL,
@@ -671,7 +671,9 @@ def main():
     print(f"UDS data: {sum(1 for p in prepared_uds if p)} valid examples")
 
     # Load S1 cache
-    s1_cache_path = Path(args.s1_cache_path)
+    s1_cache_path = versioned_s1_path(
+        args.s1_cache_path, prepared_uds, full_model, layer_list, args, args.eval_batch_size
+    )
     if s1_cache_path.exists():
         print(f"Loading S1 cache from {s1_cache_path}...")
         s1_cache = json.loads(s1_cache_path.read_text())
@@ -685,7 +687,7 @@ def main():
             layer_list, args.delta_threshold, args.patch_scope, args.eval_batch_size
         )
         s1_cache_path.parent.mkdir(parents=True, exist_ok=True)
-        s1_cache_path.write_text(json.dumps({str(k): v for k, v in s1_cache.items()}))
+        write_json(s1_cache_path, s1_cache)
         del retain_model
         free_memory()
 
@@ -710,6 +712,9 @@ def main():
         results = json.loads(results_path.read_text())
         print(f"Resumed from {results_path}: {len(results)} entries")
 
+    if "uds" in args.metrics:
+        results = {k: v for k, v in results.items() if v.get("s1_key") == s1_cache_path.stem}
+
     # Process each model
     model_items = list(DEFAULT_MODELS.items())
 
@@ -731,13 +736,13 @@ def main():
             continue
 
         if name not in results:
-            results[name] = {"model_id": model_id}
+            results[name] = {"model_id": model_id, "s1_key": s1_cache_path.stem if "uds" in args.metrics else None}
 
         t0 = time.time()
 
         try:
-            # Handle metrics_before (try pre-computed first)
-            if "metrics_before" not in results[name]:
+            # Legacy baseline scores have no UDS protocol/version information.
+            if "uds" not in args.metrics and "metrics_before" not in results[name]:
                 precomputed = load_precomputed_metrics(name)
                 if precomputed is not None:
                     print("  Using pre-computed metrics (before)")
@@ -832,7 +837,7 @@ def main():
             # Print some metrics
             result_scores = results[name].get(result_key, {})
             for m in ["uds", "em", "mia_loss"][:3]:
-                if m in result_scores:
+                if result_scores.get(m) is not None:
                     print(f"    {m}: {result_scores[m]:.4f}")
 
         except Exception as e:

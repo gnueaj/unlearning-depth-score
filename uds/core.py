@@ -21,6 +21,41 @@ from .models import get_layer_module, get_mlp_module, get_attn_module
 # Hidden State Extraction
 # =============================================================================
 
+@torch.no_grad()
+def get_patch_hidden_states(model, input_ids, attention_mask, **kwargs):
+    """Embeddings followed by each block output, before the decoder's final norm.
+
+    Llama replaces the last entry in hidden_states with its normalized result.
+    Capture the input to that norm so source and destination use the same site.
+    """
+    if hasattr(model, "transformer") and hasattr(model.transformer, "ln_f"):
+        decoder = model.transformer
+        norm, layers = decoder.ln_f, decoder.h
+    else:
+        decoder = model.get_decoder() if hasattr(model, "get_decoder") else model.model
+        norm, layers = decoder.norm, decoder.layers
+    raw_last = []
+
+    def capture(module, inputs):
+        raw_last.append(inputs[0].detach())
+
+    handle = norm.register_forward_pre_hook(capture)
+    try:
+        outputs = decoder(
+            input_ids=input_ids,
+            attention_mask=attention_mask,
+            output_hidden_states=True,
+            return_dict=True,
+            use_cache=False,
+            **kwargs,
+        )
+    finally:
+        handle.remove()
+    if len(raw_last) != 1 or len(outputs.hidden_states) != len(layers) + 1:
+        raise RuntimeError("Expected one final norm and one hidden state per decoder layer")
+    return (*outputs.hidden_states[:-1], raw_last[0])
+
+
 @torch.inference_mode()
 def get_hidden_at_position(
     model: AutoModelForCausalLM,
@@ -42,15 +77,7 @@ def get_hidden_at_position(
     Returns:
         [B, D] hidden state tensor
     """
-    out = model(
-        input_ids=input_ids,
-        attention_mask=attention_mask,
-        output_hidden_states=True,
-        use_cache=False,
-        return_dict=True
-    )
-    # hidden_states[0] = embeddings, hidden_states[i+1] = after layer i
-    hs = out.hidden_states[layer_idx + 1]
+    hs = get_patch_hidden_states(model, input_ids, attention_mask)[layer_idx + 1]
     return hs[:, position, :].detach()
 
 
@@ -77,17 +104,10 @@ def get_all_layers_hidden(
     Returns:
         Dict mapping layer_idx -> [B, D] or [B, T, D] hidden state tensor
     """
-    out = model(
-        input_ids=input_ids,
-        attention_mask=attention_mask,
-        output_hidden_states=True,
-        use_cache=False,
-        return_dict=True
-    )
-    # hidden_states[0] = embeddings, hidden_states[i+1] = after layer i
+    hidden = get_patch_hidden_states(model, input_ids, attention_mask)
     result = {}
     for layer_idx in layer_list:
-        hs = out.hidden_states[layer_idx + 1]
+        hs = hidden[layer_idx + 1]
         if position is None:
             result[layer_idx] = hs.detach()  # [B, T, D] all positions
         else:
@@ -525,7 +545,6 @@ def generate_with_patch(
     device = next(model.parameters()).device
     tok = tokenizer(prompt, return_tensors="pt")
     input_ids = tok["input_ids"].to(device)
-    attention_mask = torch.ones_like(input_ids)
     seq_len = input_ids.shape[1]
 
     generated_ids = input_ids.clone()

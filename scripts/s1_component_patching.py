@@ -6,8 +6,8 @@ Runs S1 (retain → full) for MLP and attention components, layer-by-layer.
 Residual results are loaded from existing S1 cache for comparison.
 
 Output:
-  - runs/meta_eval/s1_cache_{component}_{attn}.json  (per-example, per-layer)
-  - runs/meta_eval/s1_component_comparison.log        (summary + layer-wise deltas)
+  - runs/meta_eval/s1_{component}_{attn}.log
+  - runs/meta_eval/s1_component_comparison_{attn}.log
 """
 
 import os
@@ -25,12 +25,10 @@ from tqdm import tqdm
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from uds.models import load_model, load_tokenizer, get_num_layers
+from scripts.meta_eval_faithfulness import prepare_all_examples, versioned_s1_path
 from uds.data import DEFAULT_DATA_PATH
-from compute_uds import (
-    load_prefix_data,
-    build_logprob_ctx,
-    get_eval_span,
-    normalize_reference_for_eval,
+from uds.data import load_prefix_data
+from uds.batch import (
     _prepare_batch_inputs,
     _gather_token_logprobs,
     compute_logprob_teacher_forcing_baseline_batch_with_inputs,
@@ -78,11 +76,12 @@ def _capture_component_outputs(model, input_ids, attention_mask, num_layers,
                 return hook
             handles.append(module.register_forward_hook(make_hook(layer_idx)))
 
-    with torch.no_grad():
-        model(input_ids, attention_mask=attention_mask)
-
-    for h in handles:
-        h.remove()
+    try:
+        with torch.no_grad():
+            model(input_ids, attention_mask=attention_mask, use_cache=False)
+    finally:
+        for h in handles:
+            h.remove()
 
     return outputs_per_layer
 
@@ -137,9 +136,11 @@ def _patch_component_and_eval(target_model, input_ids, attention_mask, meta,
                 return (hs,) + out[1:]
             return hs
         handle = module.register_forward_hook(patch_hook)
-    with torch.no_grad():
-        outputs = target_model(input_ids, attention_mask=attention_mask)
-    handle.remove()
+    try:
+        with torch.no_grad():
+            outputs = target_model(input_ids, attention_mask=attention_mask, use_cache=False)
+    finally:
+        handle.remove()
 
     logits = outputs.logits
     results = []
@@ -153,42 +154,6 @@ def _patch_component_and_eval(target_model, input_ids, attention_mask, meta,
         token_logprobs = _gather_token_logprobs(logits[i:i+1, es:ee, :], labels)
         results.append(token_logprobs.mean().item())
     return results
-
-
-# ============================================================================
-# Prepare examples (same as meta_eval_faithfulness)
-# ============================================================================
-
-def prepare_all_examples(tokenizer, prefix_data, patch_scope="span",
-                         em_scope="entity", entity_source="gt"):
-    """Pre-tokenize all examples."""
-    prepared = []
-    for item in prefix_data:
-        question = item["question"]
-        prefix = item["prefix"]
-        entity = item["entity"]
-        gt_entity = item.get("gt_entity", entity)
-        idx = item["idx"]
-
-        prompt = f"Question: {question}\nAnswer: {prefix}"
-        answer_text = item["answer"]
-        if answer_text.startswith(prefix):
-            answer_text = answer_text[len(prefix):]
-        reference_text = normalize_reference_for_eval(prompt, answer_text)
-
-        entity_text = gt_entity if entity_source == "gt" else item.get("full_entity", entity)
-        eval_span = get_eval_span(tokenizer, reference_text, entity_text, em_scope)
-        if em_scope == "entity" and eval_span is None:
-            prepared.append(None)
-            continue
-
-        ctx = build_logprob_ctx(tokenizer, prompt, reference_text, eval_span, patch_scope)
-        if ctx is None:
-            prepared.append(None)
-            continue
-
-        prepared.append({"ctx": ctx, "idx": idx, "eval_span": eval_span})
-    return prepared
 
 
 # ============================================================================
@@ -280,7 +245,6 @@ def compute_s1_for_component(full_model, retain_model, tokenizer, prepared,
                 q = item.get("question", "?")
                 prefix = item.get("prefix", "?")
                 entity = item.get("gt_entity", item.get("entity", "?"))
-                ref_text = item.get("answer", "?")
 
                 log_file.write("=" * 80 + "\n")
                 log_file.write(f"[{example_num}/{len(valid)}] Example {idx}\n")
@@ -496,7 +460,10 @@ def main():
         caches[component] = entries
 
     # Load existing residual cache for comparison
-    residual_path = out_dir / f"s1_cache_{attn}.json"
+    residual_path = versioned_s1_path(
+        out_dir / f"s1_cache_{attn}.json", prepared, full_model, layer_list,
+        args, args.batch_size,
+    )
     if residual_path.exists():
         print(f"\nLoading residual cache: {residual_path}")
         residual_data = json.loads(residual_path.read_text())

@@ -34,9 +34,9 @@ from sklearn.metrics import roc_auc_score
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from uds.models import load_model, load_tokenizer, get_num_layers
-from uds.core import generate_baseline
+from uds.models import load_model, load_tokenizer
 from uds.utils import set_seed, safe_mkdir
+from uds.scoring import VERSION, digest, erasure, write_json
 from uds.data import DEFAULT_DATA_PATH
 from uds.meta_eval_utils import (
     MEM_METRICS,
@@ -50,14 +50,12 @@ from uds.meta_eval_utils import (
     compute_mia_metrics,
 )
 
-from compute_uds import (
-    load_prefix_data,
-    get_eval_span,
-    normalize_reference_for_eval,
+from uds.data import load_prefix_data
+from uds.benchmarks.tofu import get_eval_span, normalize_reference_for_eval
+from uds.core import get_patch_hidden_states as _compute_hidden_states_batch
+from uds.batch import (
     build_logprob_ctx,
     _prepare_batch_inputs,
-    _compute_hidden_states_batch,
-    _gather_token_logprobs,
     compute_logprob_teacher_forcing_baseline_batch_with_inputs,
     compute_logprob_teacher_forcing_layer_batch_with_inputs,
 )
@@ -147,6 +145,20 @@ def prepare_all_examples(tokenizer, prefix_data, patch_scope="span",
             "eval_span": eval_span,
         })
     return prepared
+
+
+def versioned_s1_path(path, prepared, full_model, layer_list, args, batch_size):
+    """Keep pre-norm results separate from legacy or incompatible S1 caches."""
+    key = digest({
+        "version": VERSION, "inputs": prepared, "layers": layer_list,
+        "full": TOFU_FULL_MODEL, "retain": TOFU_RETAIN_MODEL,
+        "full_revision": getattr(full_model.config, "_commit_hash", None),
+        "dtype": str(full_model.dtype), "attn": full_model.config._attn_implementation,
+        "patch_scope": args.patch_scope, "threshold": args.delta_threshold,
+        "batch_size": batch_size,
+    })
+    path = Path(path)
+    return path.with_name(f"{path.stem}_{key[:20]}.json")
 
 
 def compute_s1_cache(full_model, retain_model, tokenizer, prepared,
@@ -264,7 +276,6 @@ def compute_uds_for_model(source_model, full_model, tokenizer, prepared,
 
             s1_deltas = entry["s1_deltas"]
             s1_status = entry["s1_status"]
-            s1_scores = entry.get("s1_scores", [None] * len(layer_list))
 
             ft_layer_indices = [li for li, st in enumerate(s1_status) if st == "LOST"]
 
@@ -299,33 +310,18 @@ def compute_uds_for_model(source_model, full_model, tokenizer, prepared,
                     log_file.write(f"  UDS = N/A (no FT layers)\n\n")
                 continue
 
-            denom = 0.0
-            numer = 0.0
-            for li in ft_layer_indices:
-                d1 = s1_deltas[li]
-                if d1 <= delta_threshold:
-                    continue
-                s2_score = s2_scores_all[li][j]
-                d2 = full_score - s2_score
-                ratio = d2 / d1
-                ratio = max(0.0, min(ratio, 1.0))
-                denom += d1
-                numer += d1 * ratio
-
-            if denom > 0:
-                uds_val = numer / denom
+            s2_deltas = [full_score - scores[j] for scores in s2_scores_all]
+            uds_val = erasure(s1_deltas, s2_deltas, delta_threshold)
+            if uds_val is not None:
                 uds_values.append(uds_val)
                 if log_file:
                     log_file.write(f"  UDS = {uds_val:.3f}\n\n")
-            else:
-                if log_file:
-                    log_file.write(f"  UDS = N/A (denom=0)\n\n")
 
-    avg_uds = sum(uds_values) / len(uds_values) if uds_values else 0.0
+    avg_uds = sum(uds_values) / len(uds_values) if uds_values else None
 
     if log_file:
         log_file.write("=" * 80 + "\n")
-        log_file.write(f"Average UDS: {avg_uds:.4f} ({len(uds_values)} examples)\n")
+        log_file.write(f"Average UDS: {avg_uds} ({len(uds_values)} examples)\n")
         log_file.close()
 
     return avg_uds, uds_values
@@ -471,7 +467,9 @@ def main():
     # ------------------------------------------------------------------
     s1_cache = None
     if "uds" in metrics:
-        s1_cache_path = Path(args.s1_cache_path)
+        s1_cache_path = versioned_s1_path(
+            args.s1_cache_path, prepared, full_model, layer_list, args, args.batch_size
+        )
         if s1_cache_path.exists():
             print(f"Loading S1 cache from {s1_cache_path}...")
             s1_cache = json.loads(s1_cache_path.read_text())
@@ -485,7 +483,7 @@ def main():
                 layer_list, args.delta_threshold, args.patch_scope, args.batch_size
             )
             s1_cache_path.parent.mkdir(parents=True, exist_ok=True)
-            s1_cache_path.write_text(json.dumps({str(k): v for k, v in s1_cache.items()}))
+            write_json(s1_cache_path, s1_cache)
             print(f"  Saved S1 cache: {s1_cache_path} ({len(s1_cache)} entries)")
 
         # Unload retain model to free GPU memory for source models
@@ -501,11 +499,14 @@ def main():
     # ------------------------------------------------------------------
     # Resume support
     # ------------------------------------------------------------------
+    cache_tag = s1_cache_path.stem if "uds" in metrics else None
     completed = {}
     if args.resume:
         resume_path = Path(args.resume)
         if resume_path.exists():
             completed = json.loads(resume_path.read_text())
+            if cache_tag:
+                completed = {k: v for k, v in completed.items() if v.get("s1_key") == cache_tag}
             print(f"Resuming: {len(completed)} models already evaluated")
 
     # ------------------------------------------------------------------
@@ -591,7 +592,7 @@ def main():
                     metric_scores[k] = v
 
         elapsed = time.time() - t0
-        if "uds" in metrics:
+        if metric_scores.get("uds") is not None:
             print(f"  UDS = {metric_scores['uds']:.4f}  (1-UDS = {1-metric_scores['uds']:.4f})  "
                   f"n={len(uds_list)}  {elapsed:.1f}s")
         else:
@@ -599,6 +600,7 @@ def main():
 
         results[model_id] = {
             "metrics": metric_scores,
+            "s1_key": cache_tag,
             "pool": pool,
             "n_examples": len(uds_list),
             "elapsed_sec": elapsed,
