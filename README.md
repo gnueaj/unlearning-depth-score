@@ -1,7 +1,7 @@
 # Unlearning Depth Score
 
 [![Benchmark](https://img.shields.io/badge/Project-Page-blue)](https://gnueaj.github.io/unlearning-depth-score)
-[![Paper](https://img.shields.io/badge/Paper-EMNLP%202026-b31b1b)](https://aclanthology.org/2026.emnlp-main.18/)
+[![Paper](https://img.shields.io/badge/Paper-EMNLP-b31b1b)](https://aclanthology.org/2026.emnlp-main.18/)
 [![Slides](https://img.shields.io/badge/Slides-EMNLP-2b6652)](https://gnueaj.github.io/unlearning-depth-score/slides/UDS_EMNLP2026_slides.pdf)
 [![Dataset](https://img.shields.io/badge/HuggingFace-Dataset-FF9D00)](https://huggingface.co/datasets/jaeunglee/uds-annotated-tofu)
 
