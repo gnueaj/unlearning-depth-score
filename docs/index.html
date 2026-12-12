@@ -440,6 +440,22 @@ button.toggle-btn:hover { text-decoration: underline; }
   }
 }
 
+/* Overview and citation */
+#bibtex {
+  background: #f6f8fa;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  padding: 12px 16px;
+  margin: 0 0 40px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+.overview-text { color: #555; margin: 0; line-height: 1.6; }
+.overview-text a { color: #0366d6; text-underline-offset: 3px; }
+[data-theme="dark"] .overview-text { color: #bec4ce; }
+[data-theme="dark"] .overview-text a { color: #83bbff; }
+
 /* ===== Theme toggle button ===== */
 .theme-toggle {
   position: fixed;
@@ -594,6 +610,7 @@ html[data-theme="dark"] { color-scheme: dark; }
   transition: background 0.2s, color 0.2s;
   white-space: nowrap;
 }
+.sidebar-sub { margin-left: 14px; padding: 7px 12px; font-size: 13px; }
 .sidebar-link:hover:not(.active) {
   background: rgba(0, 0, 0, 0.04);
   color: #222;
@@ -629,11 +646,17 @@ html[data-theme="dark"] { color-scheme: dark; }
 [data-theme="dark"] .sidebar-link.active { background: #58a6ff; color: #111; }
 [data-theme="dark"] .sidebar-link.active .sidebar-indicator { background: #111; }
 
+/* Keep the floating navigation clear of the benchmark table. */
+@media (min-width: 1201px) and (max-width: 1599px) {
+  .container { margin-left: 192px; }
+}
 /* Hide sidebar on narrow screens */
 @media (max-width: 1200px) {
   .sidebar-nav { display: none; }
 }
 </style>
+<link rel="stylesheet" href="muse.css">
+<script defer src="muse.js"></script>
 </head>
 <body>
 
@@ -650,6 +673,9 @@ html[data-theme="dark"] { color-scheme: dark; }
     </a></li>
     <li><a class="sidebar-link" data-target="section-results">
       <span class="sidebar-indicator"></span>Benchmark
+    </a></li>
+    <li><a class="sidebar-link sidebar-sub" href="#muse-results" data-target="muse-results">
+      <span aria-hidden="true">↳</span> MUSE · 7B
     </a></li>
     <li><a class="sidebar-link" data-target="section-refs">
       <span class="sidebar-indicator"></span>References
@@ -695,9 +721,11 @@ html[data-theme="dark"] { color-scheme: dark; }
 </header>
 
 <div class="container">
-  <p style="color:#555; margin-top:0; line-height:1.6;">
+  <p class="overview-text">
     We present the <strong>Unlearning Depth Score (UDS)</strong>, a mechanistic metric that quantifies the <em>depth of unlearning</em> by measuring how much target knowledge is recoverable through two-stage activation patching.
-    This page provides: <strong>(i) an interactive walkthrough of the UDS pipeline</strong>, <strong>(ii) a meta-evaluation comparing 20 metrics on faithfulness and robustness</strong>, and <strong>(iii) per-method benchmark results across 150 unlearned models</strong>. The results below benchmark UDS on the TOFU <a href="#ref12" style="color:#0366d6;">[12]</a> dataset (forget10) using Llama-3.2-1B-Instruct and the Open-Unlearning <a href="#ref18" style="color:#0366d6;">[18]</a> framework.
+    This page provides <strong>(i) an interactive walkthrough of the UDS pipeline</strong>, <strong>(ii) a meta-evaluation comparing 20 metrics on faithfulness and robustness</strong>, and <strong>(iii) per-method benchmark results across 150 unlearned models</strong>.
+    We benchmark UDS on the TOFU <a href="#ref12">[12]</a> forget10 split using Llama-3.2-1B-Instruct and the Open-Unlearning <a href="#ref18">[18]</a> framework.
+    We also report <a href="#muse-results"><strong>MUSE results on News and Books</strong></a> <a href="#ref10">[10]</a> for 18 checkpoints at the 7B scale.
   </p>
 
   <div class="method-section" id="section-method">
@@ -899,7 +927,10 @@ html[data-theme="dark"] { color-scheme: dark; }
   </details>
 
   <!-- Benchmark Section -->
-  <h2 id="section-results">Benchmark</h2>
+  <div class="benchmark-heading" id="section-results">
+    <h2>Benchmark</h2>
+    <a href="#muse-results">MUSE · News &amp; Books (7B) ↓</a>
+  </div>
   <div class="card">
     <p style="margin:0 0 12px 0;">
       We evaluate <strong><span id="model_total_count">152</span> models</strong> (8 methods &times; varying hyperparameters &times; 2 epochs + full + retain) across three axes.
@@ -1061,9 +1092,20 @@ html[data-theme="dark"] { color-scheme: dark; }
       </tbody>
     </table>
   </div>
+  <section id="muse-results" aria-labelledby="muse-heading">
+    <div class="muse-heading">
+      <h3 id="muse-heading">Additional results on MUSE <a href="#ref10">[10]</a></h3>
+      <div class="muse-tabs" role="tablist" aria-label="MUSE corpus">
+        <button id="tab-news" role="tab" aria-selected="true" aria-controls="bench-news">News</button>
+        <button id="tab-books" role="tab" aria-selected="false" aria-controls="bench-books" tabindex="-1">Books</button>
+      </div>
+    </div>
+    <div id="bench-news" role="tabpanel" aria-labelledby="tab-news" class="muse"></div>
+    <div id="bench-books" role="tabpanel" aria-labelledby="tab-books" class="muse" hidden></div>
+  </section>
 </div>
 
-<div id="section-refs" style="margin-top:40px; padding-top:16px; border-top:1px solid #e0e0e0;">
+<div id="section-refs" class="container" style="margin-top:40px; padding-top:16px; border-top:1px solid #e0e0e0;">
   <h3 style="margin:0 0 8px 0; font-size:14px; color:#666;">References</h3>
   <div id="ref-list" style="font-size:13px; color:#555; margin:0; line-height:1.8;">
     <div id="ref1">[1] Nicholas Carlini et al., <a href="https://www.usenix.org/conference/usenixsecurity21/presentation/carlini-extracting" target="_blank" style="color:#0366d6;">&ldquo;Extracting Training Data from Large Language Models&rdquo;</a>, USENIX Security 2021</div>
@@ -1087,9 +1129,9 @@ html[data-theme="dark"] { color-scheme: dark; }
   </div>
 </div>
 
-<div id="section-cite" style="margin-top:32px; padding-top:16px; border-top:1px solid #e0e0e0;">
+<div id="section-cite" class="container" style="margin-top:32px; padding-top:16px; border-top:1px solid #e0e0e0;">
   <h3 style="margin:0 0 8px 0; font-size:14px; color:#666;">Citation</h3>
-  <pre id="bibtex" style="background:#f6f8fa; border:1px solid #e0e0e0; border-radius:6px; padding:12px 16px; margin:0 0 40px 0; font-size:12.5px; line-height:1.5; overflow-x:auto;">@inproceedings{lee2026uds,
+  <pre id="bibtex">@inproceedings{lee2026uds,
     title = "Measuring the Depth of {LLM} Unlearning via Activation Patching",
     author = "Lee, Jaeung  and
       Kim, Dohyun  and
@@ -2025,7 +2067,8 @@ document.querySelector('.theme-toggle').addEventListener('click', function() {
 
       var target = document.getElementById(id);
       if (target) {
-        var offset = target.getBoundingClientRect().top + window.scrollY - 20;
+        var margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 20;
+        var offset = target.getBoundingClientRect().top + window.scrollY - margin;
         window.scrollTo({ top: offset, behavior: 'smooth' });
       }
     });
@@ -2077,9 +2120,11 @@ document.querySelector('.theme-toggle').addEventListener('click', function() {
 })();
 
 // Initialize
-document.addEventListener('DOMContentLoaded', () => {
-  loadMetaEval();
-  loadMethodData();
+document.addEventListener('DOMContentLoaded', async () => {
+  // The 152-row table above MUSE can finish loading after fragment navigation.
+  const loaded = new Promise(resolve => window.addEventListener('load', resolve, {once: true}));
+  await Promise.all([loadMetaEval(), loadMethodData(), loaded, document.fonts.ready]);
+  if (location.hash === '#muse-results') document.getElementById('muse-results').scrollIntoView();
 });
 </script>
 </body>

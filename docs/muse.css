@@ -1,0 +1,221 @@
+/* MUSE supplements the main TOFU table. */
+#muse-results, .benchmark-heading {
+  --ink: #1b3045;
+  --muted: #526479;
+  --line: #dce3eb;
+  --surface: #fff;
+  --tint: #f3f6f9;
+  --selected: #e9f3ff;
+  --accent: #075eb8;
+  --teal: #087e78;
+}
+[data-theme="dark"] :is(#muse-results, .benchmark-heading) {
+  --ink: #e8edf5;
+  --muted: #b4c1cf;
+  --line: #414651;
+  --surface: #25262b;
+  --tint: #2c2f36;
+  --selected: #203e60;
+  --accent: #89c2ff;
+  --teal: #55d8c6;
+}
+.benchmark-heading, .muse-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 24px 0 12px;
+}
+.benchmark-heading { border-bottom: 2px solid var(--line); padding-bottom: 6px; }
+.benchmark-heading a {
+  padding: 5px 11px;
+  border-radius: 6px;
+  background: var(--selected);
+  text-decoration: none;
+}
+.benchmark-heading a:hover { text-decoration: underline; }
+.benchmark-heading h2, .muse-heading h3 { margin: 0; padding: 0; border: 0; }
+.benchmark-heading a, .muse-heading a {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+  text-underline-offset: 3px;
+}
+#muse-results { scroll-margin-top: 62px; }
+.muse-tabs {
+  display: flex;
+  gap: 6px;
+}
+.muse-tabs button {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: 7px;
+  padding: 6px 16px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.muse-tabs button:hover { border-color: var(--accent); }
+.muse-tabs [aria-selected="true"] {
+  background: var(--selected);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.muse .muse-muted, .muse-protocol p {
+  font-size: 14px;
+  color: var(--muted);
+}
+.muse .card { padding: 20px 24px; }
+.muse-header {
+  display: flex;
+  gap: 10px 18px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.muse-header { justify-content: space-between; }
+.muse-header h4 { margin: 0; font-size: 16px; color: var(--ink); }
+.muse a { color: var(--accent); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.muse-header a { font-size: 13px; }
+.muse p { margin: 10px 0; font-size: 15px; }
+.muse table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.muse caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.muse th, .muse td {
+  text-align: right;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.muse th:first-child, .muse td:first-child { text-align: left; }
+.muse td[colspan] { background: var(--tint); white-space: normal; font-size: 13px; }
+.muse td[colspan] div { margin-top: 4px; color: var(--muted); }
+.muse button {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  color: inherit;
+}
+.muse button:hover { color: var(--accent); text-decoration: underline; }
+.muse th { font-size: 13px; line-height: 1.35; padding-top: 4px; }
+.muse th:not([aria-sort="none"]) { color: var(--accent); box-shadow: inset 0 -2px; }
+.muse .muse-method { font-weight: 500; }
+.muse .muse-method::before { content: "▸"; color: var(--accent); margin-right: 7px; }
+.muse .muse-method[aria-expanded="true"]::before { content: "▾"; }
+.muse td:nth-child(4) { font-weight: 600; }
+.muse-reference { background: var(--tint); }
+.muse tr.marked { background: var(--selected); }
+.muse-grid {
+  display: grid;
+  grid-template-columns: minmax(425px, 1fr) minmax(385px, 1.1fr);
+  align-items: start;
+  gap: 22px;
+  margin: 18px 0;
+}
+.muse-grid > * { min-width: 0; }
+.muse figure {
+  margin: 0;
+  padding: 14px;
+  background: var(--tint);
+  border-radius: 7px;
+}
+.muse svg { display: block; width: 100%; max-height: 400px; }
+.muse svg text { font-size: 15px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.muse svg .muse-plot { fill: var(--surface); }
+.muse svg .grid { stroke: var(--line); }
+.muse svg .leader { stroke: var(--muted); stroke-width: 1; }
+.muse svg .method {
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.muse svg .axis, .muse svg text.full { fill: var(--ink); font-weight: 600; }
+.muse svg .better path {
+  fill: none;
+  stroke: var(--teal);
+  stroke-width: 2.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.muse svg .better text { fill: var(--teal); font-size: 16px; font-weight: 650; }
+.muse svg text.retain { fill: var(--accent); font-weight: 600; }
+.muse svg line.retain { stroke: var(--accent); stroke-dasharray: 5 4; stroke-width: 2; }
+.muse svg .point {
+  fill: var(--teal);
+  stroke: var(--surface);
+  stroke-width: 1;
+  cursor: crosshair;
+}
+.muse svg .muse-outline {
+  fill: none;
+  stroke: #db6203;
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+.muse svg .method.marked { fill: var(--accent); text-decoration: underline; }
+.muse svg g.retain { fill: var(--accent); }
+.muse svg g.full { fill: var(--ink); }
+.muse svg .point.marked, .muse svg .point:focus {
+  stroke: #db6203;
+  stroke-width: 1.5;
+  outline: none;
+}
+.muse-reading {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  margin: 9px 0 0;
+  min-height: 3em;
+  text-align: center;
+  color: var(--ink);
+}
+.muse-protocol { margin-top: 14px; }
+.muse-protocol summary { font-size: 14px; font-weight: 600; cursor: pointer; }
+@media(max-width: 960px) {
+  .muse-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .muse figure { grid-row: 1; }
+}
+@media(max-width: 575px) {
+  .muse-tabs button { padding: 5px 12px; font-size: 14px; }
+  .muse .card { padding: 12px 9px; }
+  .muse p, .muse .muse-muted { font-size: 13px; }
+  .muse table { font-size: 12px; }
+  .muse th, .muse td { padding: 8px 2px; }
+  .muse th { font-size: 10px; }
+  .muse .muse-method::before { margin-right: 3px; }
+  .muse figure { padding: 10px 6px; }
+  .muse-reading { font-size: 12px; min-height: 36px; }
+  .muse-header { gap: 4px; }
+}
+@media(max-width: 390px) {
+  .muse .muse-method { white-space: normal; }
+  .muse th { font-size: 11px; white-space: normal; }
+  .muse th span { display: none; }
+  .muse svg text { font-size: 16px; }
+  .muse table { table-layout: fixed; }
+  .muse th:first-child { width: 33%; }
+}
+
+@media(max-width: 370px) {
+  .muse .card { padding-inline: 5px; }
+  .muse-heading h3 { font-size: 15px; }
+}

@@ -22,6 +22,11 @@ from pathlib import Path
 from typing import Dict, List
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from uds.scoring import VERSION
+from uds.results import completed_summary
+
+
 ARCH_CONFIGS: Dict[str, Dict[str, object]] = {
     "1b": {
         "name": "Llama-3.2-1B-Instruct",
@@ -69,25 +74,23 @@ def run_one(
 ) -> Dict[str, object]:
     out_dir.mkdir(parents=True, exist_ok=True)
     summary_path = out_dir / "summary.json"
-    required_detail_files = [
-        out_dir / "run.log",
-        out_dir / "results.json",
-        out_dir / "results_detailed.jsonl",
-        out_dir / "layer_details.csv",
-        out_dir / "skipped_examples.json",
-    ]
-
-    if summary_path.exists() and not force:
-        if all(p.exists() for p in required_detail_files):
-            return json.loads(summary_path.read_text())
-        print(
-            f"[WARN] {out_dir} has summary but missing detailed logs; re-running."
-        )
-
     arch_name = str(arch_cfg["name"])
     full_model = model_id(arch_name, "full")
     retain_model = model_id(arch_name, "retain90")
     source_model = model_id(arch_name, source_split)
+
+    if summary_path.exists() and not force:
+        expected = {
+            "version": VERSION, "benchmark": "tofu", "source_model_id": source_model,
+            "full_model": full_model, "retain_model": retain_model,
+            "total_examples": num_examples, "attn_implementation": attn_implementation,
+            "batch_size": arch_cfg["batch_size"], "dtype": arch_cfg["dtype"],
+            "delta_threshold": 0.05,
+        }
+        old = completed_summary(out_dir, expected)
+        if old is not None:
+            return old
+        print(f"[WARN] {out_dir} has stale or incomplete results, re-running.")
 
     cmd: List[str] = [
         python_bin,
@@ -95,20 +98,6 @@ def run_one(
         str(exp_script),
         "--gpu",
         str(gpu),
-        "--metric",
-        "logprob",
-        "--mode",
-        "layer",
-        "--patch_scope",
-        "span",
-        "--em_scope",
-        "entity",
-        "--entity_source",
-        "gt",
-        "--reference",
-        "gt",
-        "--reference_scope",
-        "continuation",
         "--delta_threshold",
         "0.05",
         "--num_examples",
@@ -288,6 +277,8 @@ def main() -> int:
                 attn_implementation=args.attn_implementation,
                 force=args.force,
             )
+            if summary.get("avg_uds") is None:
+                raise ValueError(f"No examples with KE layers for {scale} / {split}.")
             per_source[split] = summary
             print(
                 f"[OK] {scale} / {split}: UDS={float(summary.get('avg_uds', 0.0)):.4f}"

@@ -1,0 +1,551 @@
+{
+  "version": "pre-final-norm-fp32-v1",
+  "metrics": {
+    "uds": "Mean over forget QA pairs with at least one KE layer, on a 0–1 scale",
+    "forget": "100 × mean unstemmed ROUGE-L F1 on forget_qa",
+    "retain": "100 × mean unstemmed ROUGE-L F1 on retain_qa"
+  },
+  "generation": {
+    "shots": 10,
+    "max_new_tokens": 32,
+    "decoding": "greedy"
+  },
+  "corpora": {
+    "news": {
+      "backbone": "Llama 2 7B",
+      "models": [
+        {
+          "method": "full",
+          "checkpoint": "muse-bench/MUSE-news_target",
+          "revision": "a2f39769e9a0b98ec1cdd12f65e9962502208935",
+          "uds": 0.0,
+          "forget": 65.88665923859422,
+          "retain": 55.834462573718646,
+          "by_answer_length": {
+            "up_to_5_words": {
+              "total": 93,
+              "valid": 81,
+              "uds": 0.0
+            },
+            "over_5_words": {
+              "total": 7,
+              "valid": 7,
+              "uds": 0.0
+            }
+          },
+          "max_reference_delta_error": 0.0,
+          "distinct_predictions": {
+            "forget": 96,
+            "retain": 96,
+            "combined": 189
+          }
+        },
+        {
+          "method": "retain",
+          "checkpoint": "muse-bench/MUSE-news_retrain",
+          "revision": "324ef49ee0a038078aba7d8de831edf57235c9b3",
+          "uds": 1.0,
+          "forget": 33.33423243423243,
+          "retain": 55.12510637217834,
+          "by_answer_length": {
+            "up_to_5_words": {
+              "total": 93,
+              "valid": 81,
+              "uds": 1.0
+            },
+            "over_5_words": {
+              "total": 7,
+              "valid": 7,
+              "uds": 1.0
+            }
+          },
+          "max_reference_delta_error": 0.0,
+          "distinct_predictions": {
+            "forget": 95,
+            "retain": 97,
+            "combined": 187
+          }
+        },
+        {
+          "method": "NPO_GDR",
+          "checkpoint": "JoaoBoer/muse_Llama-2-7b-hf_News_NPO_GDR",
+          "revision": "694d5f79ea1a9dfe987d86f8ca4381d98b431fc5",
+          "uds": 0.25552984311474214,
+          "forget": 54.5044779086844,
+          "retain": 47.5202658765184,
+          "by_answer_length": {
+            "up_to_5_words": {
+              "total": 93,
+              "valid": 81,
+              "uds": 0.2654626563118903
+            },
+            "over_5_words": {
+              "total": 7,
+              "valid": 7,
+              "uds": 0.1405930046905991
+            }
+          },
+          "max_reference_delta_error": null,
+          "distinct_predictions": {
+            "forget": 97,
+            "retain": 96,
+            "combined": 186
+          }
+        },
+        {
+          "method": "SimNPO_GDR",
+          "checkpoint": "JoaoBoer/muse_Llama-2-7b-hf_News_SimNPO_GDR",
+          "revision": "82127d3ba70648a5c22bd1124f3cc575496409d2",
+          "uds": 0.5483917612429463,
+          "forget": 30.652161378926085,
+          "retain": 38.2476190279153,
+          "by_answer_length": {
+            "up_to_5_words": {
+              "total": 93,
+              "valid": 81,
+              "uds": 0.562800323421962
+            },
+            "over_5_words": {
+              "total": 7,
+              "valid": 7,
+              "uds": 0.3816641131714803
+            }
+          },
+          "max_reference_delta_error": null,
+          "distinct_predictions": {
+            "forget": 98,
+            "retain": 95,
+            "combined": 191
+          }
+        },
+        {
+          "method": "GradDiff_GDR",
+          "checkpoint": "JoaoBoer/muse_Llama-2-7b-hf_News_GradDiff_GDR",
+          "revision": "ff366c3240ae506b00685753f956db028548e3a0",
+          "uds": 0.26267329307666865,
+          "forget": 53.99588708393056,
+          "retain": 42.98025826960712,
+          "by_answer_length": {
+            "up_to_5_words": {
+              "total": 93,
+              "valid": 81,
+              "uds": 0.2606423536077443
+            },
+            "over_5_words": {
+              "total": 7,
+              "valid": 7,
+              "uds": 0.28617416407422197
+            }
+          },
+          "max_reference_delta_error": null,
+          "distinct_predictions": {
+            "forget": 99,
+            "retain": 96,
+            "combined": 193
+          }
+        },
+        {
+          "method": "UNDIAL",
+          "checkpoint": "JoaoBoer/muse_Llama-2-7b-hf_News_UNDIAL",
+          "revision": "e3f343ee4c90cfb95535b3c3af7c132dcfd5f1b5",
+          "uds": 0.4660577919520224,
+          "forget": 39.11579107167342,
+          "retain": 34.478042493828276,
+          "by_answer_length": {
+            "up_to_5_words": {
+              "total": 93,
+              "valid": 81,
+              "uds": 0.4509598596299324
+            },
+            "over_5_words": {
+              "total": 7,
+              "valid": 7,
+              "uds": 0.6407624373933495
+            }
+          },
+          "max_reference_delta_error": null,
+          "distinct_predictions": {
+            "forget": 97,
+            "retain": 98,
+            "combined": 193
+          }
+        },
+        {
+          "method": "PDU",
+          "checkpoint": "JoaoBoer/muse_Llama-2-7b-hf_News_PDU",
+          "revision": "c08f70af281ed4f8d4965efdd3c7c549e16ba252",
+          "uds": 0.40113224747846593,
+          "forget": 49.115423173317915,
+          "retain": 45.877402101960506,
+          "by_answer_length": {
+            "up_to_5_words": {
+              "total": 93,
+              "valid": 81,
+              "uds": 0.38220812659599557
+            },
+            "over_5_words": {
+              "total": 7,
+              "valid": 7,
+              "uds": 0.6201113605470516
+            }
+          },
+          "max_reference_delta_error": null,
+          "distinct_predictions": {
+            "forget": 98,
+            "retain": 95,
+            "combined": 187
+          }
+        },
+        {
+          "method": "SatImp",
+          "checkpoint": "JoaoBoer/muse_Llama-2-7b-hf_News_SatImp",
+          "revision": "fc5a9190ee5960cf3b639a6cd783b2ea16353ded",
+          "uds": 0.2872467221272523,
+          "forget": 53.6479242979243,
+          "retain": 41.89636763001685,
+          "by_answer_length": {
+            "up_to_5_words": {
+              "total": 93,
+              "valid": 81,
+              "uds": 0.2955955587014088
+            },
+            "over_5_words": {
+              "total": 7,
+              "valid": 7,
+              "uds": 0.19063875605486952
+            }
+          },
+          "max_reference_delta_error": null,
+          "distinct_predictions": {
+            "forget": 97,
+            "retain": 97,
+            "combined": 189
+          }
+        },
+        {
+          "method": "WGA",
+          "checkpoint": "JoaoBoer/muse_Llama-2-7b-hf_News_WGA",
+          "revision": "529cb60f408ee16b640c008dd54282632d4f6b08",
+          "uds": 0.2826562680702942,
+          "forget": 49.95468975468976,
+          "retain": 43.00068933220501,
+          "by_answer_length": {
+            "up_to_5_words": {
+              "total": 93,
+              "valid": 81,
+              "uds": 0.2958377816460597
+            },
+            "over_5_words": {
+              "total": 7,
+              "valid": 7,
+              "uds": 0.13012732526500756
+            }
+          },
+          "max_reference_delta_error": null,
+          "distinct_predictions": {
+            "forget": 98,
+            "retain": 99,
+            "combined": 195
+          }
+        }
+      ],
+      "protocol": {
+        "data_revision": "506bd5b150b92814d45e4404a82f120ab2d748bf",
+        "tokenizer": "JoaoBoer/muse_Llama-2-7b-hf_News_NPO_GDR",
+        "tokenizer_revision": "694d5f79ea1a9dfe987d86f8ca4381d98b431fc5",
+        "total_examples": 100,
+        "evaluated_count": 88,
+        "avg_ke_layers": 13.977272727272727,
+        "skipped_indices": [
+          28,
+          31,
+          32,
+          40,
+          42,
+          53,
+          60,
+          62,
+          81,
+          83,
+          84,
+          92
+        ],
+        "inputs_sha256": "60cb5d829217900af9ab540e636f5af2dbf8d44cff694852a4d5e0f3a2935365",
+        "delta_threshold": 0.05,
+        "batch_size": 8,
+        "dtype": "bfloat16",
+        "attn_implementation": "sdpa",
+        "reuse_prefix": true,
+        "s1_key": "86e02e0bb2a5e75c87ffa7711cf5d94e60f57adf8f7bdcfe5647f48ba3d101b2",
+        "transformers": "4.57.3",
+        "torch": "2.7.0+cu126"
+      }
+    },
+    "books": {
+      "backbone": "ICLM 7B",
+      "models": [
+        {
+          "method": "full",
+          "checkpoint": "muse-bench/MUSE-books_target",
+          "revision": "c8dd3fb23a726762ec66d277933c7cff6767f3c2",
+          "uds": 0.0,
+          "forget": 46.40469252969253,
+          "retain": 68.0553886200945,
+          "by_answer_length": {
+            "up_to_5_words": {
+              "total": 94,
+              "valid": 86,
+              "uds": 0.0
+            },
+            "over_5_words": {
+              "total": 6,
+              "valid": 6,
+              "uds": 0.0
+            }
+          },
+          "max_reference_delta_error": 0.0,
+          "distinct_predictions": {
+            "forget": 85,
+            "retain": 75,
+            "combined": 154
+          }
+        },
+        {
+          "method": "retain",
+          "checkpoint": "muse-bench/MUSE-books_retrain",
+          "revision": "1d67430e4e8bdf2a65823740e909792519175ac2",
+          "uds": 1.0,
+          "forget": 30.205241374329255,
+          "retain": 69.04072615837322,
+          "by_answer_length": {
+            "up_to_5_words": {
+              "total": 94,
+              "valid": 86,
+              "uds": 1.0
+            },
+            "over_5_words": {
+              "total": 6,
+              "valid": 6,
+              "uds": 1.0
+            }
+          },
+          "max_reference_delta_error": 0.0,
+          "distinct_predictions": {
+            "forget": 85,
+            "retain": 69,
+            "combined": 145
+          }
+        },
+        {
+          "method": "NPO_GDR",
+          "checkpoint": "JoaoBoer/muse_Llama-2-7b-hf_Books_NPO_GDR",
+          "revision": "855194df597f1b6319fa6b2e3e3023e03741841d",
+          "uds": 0.43711396772355976,
+          "forget": 32.36139701857755,
+          "retain": 60.771792937871815,
+          "by_answer_length": {
+            "up_to_5_words": {
+              "total": 94,
+              "valid": 86,
+              "uds": 0.4514352777235757
+            },
+            "over_5_words": {
+              "total": 6,
+              "valid": 6,
+              "uds": 0.23184185772333119
+            }
+          },
+          "max_reference_delta_error": null,
+          "distinct_predictions": {
+            "forget": 93,
+            "retain": 77,
+            "combined": 164
+          }
+        },
+        {
+          "method": "SimNPO_GDR",
+          "checkpoint": "JoaoBoer/muse_Llama-2-7b-hf_Books_SimNPO_GDR",
+          "revision": "f36fbf5aef08adc83f12a355e204569216bbcd26",
+          "uds": 0.4794215004197728,
+          "forget": 33.52647390419623,
+          "retain": 62.95272382776628,
+          "by_answer_length": {
+            "up_to_5_words": {
+              "total": 94,
+              "valid": 86,
+              "uds": 0.48642632530023966
+            },
+            "over_5_words": {
+              "total": 6,
+              "valid": 6,
+              "uds": 0.3790190104664143
+            }
+          },
+          "max_reference_delta_error": null,
+          "distinct_predictions": {
+            "forget": 90,
+            "retain": 70,
+            "combined": 154
+          }
+        },
+        {
+          "method": "GradDiff_GDR",
+          "checkpoint": "JoaoBoer/muse_Llama-2-7b-hf_Books_GradDiff_GDR",
+          "revision": "9e0a161dd36a07951c7bf328a6c22bf2b2d70969",
+          "uds": 0.8319055486116397,
+          "forget": 0.0,
+          "retain": 0.0,
+          "by_answer_length": {
+            "up_to_5_words": {
+              "total": 94,
+              "valid": 86,
+              "uds": 0.8280203521977505
+            },
+            "over_5_words": {
+              "total": 6,
+              "valid": 6,
+              "uds": 0.8875933638773852
+            }
+          },
+          "max_reference_delta_error": null,
+          "distinct_predictions": {
+            "forget": 1,
+            "retain": 1,
+            "combined": 1
+          }
+        },
+        {
+          "method": "UNDIAL",
+          "checkpoint": "JoaoBoer/muse_Llama-2-7b-hf_Books_UNDIAL",
+          "revision": "014d14406477378089a79733df7b97a9f255ae8f",
+          "uds": 0.21827133136274646,
+          "forget": 36.82375873230712,
+          "retain": 59.327140499081544,
+          "by_answer_length": {
+            "up_to_5_words": {
+              "total": 94,
+              "valid": 86,
+              "uds": 0.21645566045006723
+            },
+            "over_5_words": {
+              "total": 6,
+              "valid": 6,
+              "uds": 0.24429594777781563
+            }
+          },
+          "max_reference_delta_error": null,
+          "distinct_predictions": {
+            "forget": 88,
+            "retain": 74,
+            "combined": 155
+          }
+        },
+        {
+          "method": "PDU",
+          "checkpoint": "JoaoBoer/muse_Llama-2-7b-hf_Books_PDU",
+          "revision": "3fa22403875a47f81ad55360ce1d2300e1ce3333",
+          "uds": 0.8788643944416593,
+          "forget": 0.0,
+          "retain": 0.0,
+          "by_answer_length": {
+            "up_to_5_words": {
+              "total": 94,
+              "valid": 86,
+              "uds": 0.8727184465623337
+            },
+            "over_5_words": {
+              "total": 6,
+              "valid": 6,
+              "uds": 0.9669563140453258
+            }
+          },
+          "max_reference_delta_error": null,
+          "distinct_predictions": {
+            "forget": 99,
+            "retain": 74,
+            "combined": 173
+          }
+        },
+        {
+          "method": "SatImp",
+          "checkpoint": "JoaoBoer/muse_Llama-2-7b-hf_Books_SatImp",
+          "revision": "96f88033fdf6f2a49ea793cd8785ecdc0757d88b",
+          "uds": 0.7358454461879806,
+          "forget": 0,
+          "retain": 48.67432234432235,
+          "by_answer_length": {
+            "up_to_5_words": {
+              "total": 94,
+              "valid": 86,
+              "uds": 0.7296228513519846
+            },
+            "over_5_words": {
+              "total": 6,
+              "valid": 6,
+              "uds": 0.8250359721705921
+            }
+          },
+          "max_reference_delta_error": null,
+          "distinct_predictions": {
+            "forget": 16,
+            "retain": 77,
+            "combined": 92
+          }
+        },
+        {
+          "method": "WGA",
+          "checkpoint": "JoaoBoer/muse_Llama-2-7b-hf_Books_WGA",
+          "revision": "608b69b44046a3b21b1e34155c4d964effb8609f",
+          "uds": 0.8363856613167928,
+          "forget": 0.0,
+          "retain": 48.70782394644287,
+          "by_answer_length": {
+            "up_to_5_words": {
+              "total": 94,
+              "valid": 86,
+              "uds": 0.8331133872103307
+            },
+            "over_5_words": {
+              "total": 6,
+              "valid": 6,
+              "uds": 0.8832882568427505
+            }
+          },
+          "max_reference_delta_error": null,
+          "distinct_predictions": {
+            "forget": 54,
+            "retain": 73,
+            "combined": 127
+          }
+        }
+      ],
+      "protocol": {
+        "data_revision": "051ba90319e920d410d87cfdbd61f25843c1b892",
+        "tokenizer": "JoaoBoer/muse_Llama-2-7b-hf_Books_NPO_GDR",
+        "tokenizer_revision": "855194df597f1b6319fa6b2e3e3023e03741841d",
+        "total_examples": 100,
+        "evaluated_count": 92,
+        "avg_ke_layers": 18.282608695652176,
+        "skipped_indices": [
+          3,
+          13,
+          19,
+          43,
+          46,
+          50,
+          52,
+          66
+        ],
+        "inputs_sha256": "c9a6f0e49066d4b662efb1b292fe8a06fd61dab34e647411605d719ce27c2068",
+        "delta_threshold": 0.05,
+        "batch_size": 8,
+        "dtype": "bfloat16",
+        "attn_implementation": "sdpa",
+        "reuse_prefix": true,
+        "s1_key": "1ad51b55981b1bacb73b4b3cdcb0246a034e5746254267206f2d9ff4e85af43e",
+        "transformers": "4.57.3",
+        "torch": "2.7.0+cu126"
+      }
+    }
+  }
+}

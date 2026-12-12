@@ -21,9 +21,9 @@ def get_torch_dtype(dtype_str: str) -> torch.dtype:
     return dtype_map.get(dtype_str, torch.bfloat16)
 
 
-def load_tokenizer(model_id: str) -> AutoTokenizer:
+def load_tokenizer(model_id: str, revision=None) -> AutoTokenizer:
     """Load tokenizer with proper settings."""
-    tokenizer = AutoTokenizer.from_pretrained(model_id, use_fast=True)
+    tokenizer = AutoTokenizer.from_pretrained(model_id, use_fast=True, revision=revision)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
     return tokenizer
@@ -33,7 +33,8 @@ def load_model(
     model_id: str,
     dtype: str = "bfloat16",
     device_map: str = "auto",
-    attn_implementation: Optional[str] = None
+    attn_implementation: Optional[str] = None,
+    revision=None,
 ) -> AutoModelForCausalLM:
     """Load a model for inference.
 
@@ -42,8 +43,9 @@ def load_model(
     """
     torch_dtype = get_torch_dtype(dtype)
     kwargs = {
-        "torch_dtype": torch_dtype,
-        "device_map": device_map
+        "dtype": torch_dtype,
+        "device_map": device_map,
+        "revision": revision,
     }
     if attn_implementation:
         kwargs["attn_implementation"] = attn_implementation

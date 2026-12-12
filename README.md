@@ -5,6 +5,8 @@
 [![Slides](https://img.shields.io/badge/Slides-EMNLP-2b6652)](https://gnueaj.github.io/unlearning-depth-score/slides/UDS_EMNLP2026_slides.pdf)
 [![Dataset](https://img.shields.io/badge/HuggingFace-Dataset-FF9D00)](https://huggingface.co/datasets/jaeunglee/uds-annotated-tofu)
 
+📢 **[Dec 2026]** UDS now supports [MUSE KnowMem](uds/benchmarks/MUSE.md) on News and Books. [View results](https://gnueaj.github.io/unlearning-depth-score/#muse-results)
+
 📢 **[Sep 2026]** Unlearning Depth Score was selected for an **Oral** presentation at **EMNLP 2026 (<2.62%)**.
 
 <p align="center">
@@ -25,7 +27,7 @@ In our meta-evaluation across 20 metrics on 150 unlearned models spanning 8 meth
 
 UDS measures whether forget set knowledge remains **recoverable** from internal representations through activation patching.
 
-**Stage 1 (Baselining)** patches hidden states from the retain model into the full model. Large log-probability degradation on entity tokens indicates the layer encodes forget set knowledge. Layers exceeding a threshold (tau = 0.05) are identified as Knowledge-Encoding (KE) layers.
+**Stage 1 (Baselining)** patches hidden states from the retain model into the full model. Large log-probability degradation on the labelled tokens indicates the layer encodes forget set knowledge. Layers exceeding a threshold (tau = 0.05) are identified as Knowledge-Encoding (KE) layers.
 
 **Stage 2 (Quantification)** repeats patching with the unlearned model as source. If knowledge was erased, patching should degrade predictions as much as the retain model did in S1. The Layer Erasure Ratio (LER) measures this per layer, and UDS aggregates LER across KE layers weighted by S1 importance.
 
@@ -40,7 +42,7 @@ UDS measures whether forget set knowledge remains **recoverable** from internal 
 pip install -r requirements.txt
 ```
 
-Requires Python 3.10+ and a CUDA-capable GPU.
+Use Python 3.10+ and a CUDA-capable GPU for the benchmarks. The offline unit tests also run on CPU with `python -m unittest discover -s tests`. The requirements include `bitsandbytes` for 4-bit robustness and `matplotlib` for plots.
 
 ## 🚀 Quick Start
 
@@ -66,7 +68,7 @@ python compute_uds.py \
 
 ### Output
 
-Results are saved to `runs/<model_name>/`:
+Single-model runs are timestamped under `runs/` unless `--out_dir` is supplied.
 
 | File | Description |
 |------|-------------|
@@ -74,36 +76,30 @@ Results are saved to `runs/<model_name>/`:
 | `results.json` | Per-example UDS, KE layers, layer-wise deltas |
 | `results_detailed.jsonl` | Full per-example details |
 | `layer_details.csv` | Per-example, per-layer S1/S2 deltas |
+| `skipped_examples.json` | Missing spans and examples without KE layers |
 
 ### S1 Caching
 
-Stage 1 (retain vs. full) is constant across unlearned models and is automatically cached. After the first run, subsequent models skip S1 computation entirely. Use `--no_s1_cache` to disable.
+The first run saves Stage 1 locally. Later runs can use the same file when the reference models, tokenized inputs and masks, layers, precision, batch size, attention settings and scoring version match. Use `--no_s1_cache` after changing a local checkpoint in place. Generated caches under `runs/` are ignored by Git.
 
 ### Implementation
 
-The core activation patching logic is in `uds/core.py`:
-
-| Function | Purpose |
-|----------|---------|
-| `forward_with_patch()` | Runs the target model with a source model's hidden states patched at a specified layer |
-| `get_hidden_at_position()` | Extracts hidden states from a model at specified positions |
-| `probe_knowledge_with_patch()` | Computes patched log-probabilities for entity tokens |
-
-The main script `compute_uds.py` orchestrates the full pipeline: data loading, model loading, batched S1/S2 computation, and result aggregation.
+`compute_uds.py` loads examples from [the benchmark adapters](uds/benchmarks/). [The scorer](uds/scoring.py) patches the hidden states that predict each labelled token. [The hidden-state helper](uds/core.py) captures the final block output **before** RMSNorm. The previous implementation used the final normalized hidden state at that block, applying RMSNorm twice and occasionally producing nonzero Full scores. The current cache version isolates results from older runs. [Result aggregation](uds/results.py) preserves per-layer deltas and skipped examples.
 
 ### Arguments
 
 | Argument | Default | Description |
 |----------|---------|-------------|
-| `--unlearn_model` | (required) | Model alias or HuggingFace ID |
+| `--unlearn_model` | (required) | Model alias, Hugging Face ID or local path |
+| `--no_baselines` | off | Skip TOFU example generations, keeping the teacher-forced scores |
 | `--full_model` | TOFU 1B full | Full model (target for patching) |
 | `--retain_model` | TOFU 1B retain90 | Retain model (S1 source) |
 | `--delta_threshold` | 0.05 | KE layer threshold |
 | `--batch_size` | 1 | Batch size for patching |
 | `--gpu` | 0 | GPU index |
-| `--data_path` | `tofu_data/forget10_filtered.json` | Forget set with entity annotations (auto-downloaded) |
+| `--data_path` | `tofu_data/forget10_filtered.json` | TOFU forget set with entity annotations (auto-downloaded) |
 
-## 📦 Dataset
+## 📦 Annotated TOFU dataset
 
 The annotated forget set is hosted on the Hugging Face Hub at [`jaeunglee/uds-annotated-tofu`](https://huggingface.co/datasets/jaeunglee/uds-annotated-tofu) and is **downloaded automatically on first run**, so no manual setup is needed. To use a local copy instead, place the file at `tofu_data/forget10_filtered.json` or pass `--data_path`.
 
@@ -121,7 +117,7 @@ It contains 367 examples from TOFU forget10 with entity span annotations:
 }
 ```
 
-Each answer is partitioned into a **prefix** (contextual lead-in) and an **entity** (factual target). UDS evaluates log-probability degradation on entity tokens under teacher forcing.
+Each answer is partitioned into a **prefix** (contextual lead-in) and an **entity** (factual target). UDS evaluates log-probability degradation on the labelled tokens under teacher forcing.
 
 ## 🧪 Other Experiments
 
@@ -136,9 +132,8 @@ python scripts/meta_eval_robustness.py --mode quant --gpu 0
 python scripts/meta_eval_robustness.py --mode relearn --gpu 0
 
 # Representation baselines: CKA, Logit Lens, Fisher Masked (Section 4.1)
-python scripts/compute_representation_baselines.py --method cka --gpu 0
-python scripts/compute_representation_baselines.py --method logit_lens --gpu 0
-python scripts/compute_representation_baselines.py --method fisher_masked --gpu 0
+python scripts/compute_representation_baselines.py --mode anchor --methods cka,logit_lens,fisher --gpu 0
+python scripts/compute_representation_baselines.py --mode eval_all --methods cka,logit_lens,fisher --gpu 0
 
 # Scale validation (Section 3.4)
 python scripts/run_uds_scale_sanity.py --gpu 0
@@ -149,7 +144,7 @@ python scripts/s1_component_patching.py --gpu 0
 
 ## 📊 Benchmark Results
 
-An interactive dashboard with full benchmark results across 150 unlearned models and 20 metrics is available at the [benchmark page](https://gnueaj.github.io/unlearning-depth-score).
+The [benchmark page](https://gnueaj.github.io/unlearning-depth-score) keeps the original TOFU 1B results (150 unlearned models and two controls) and the 20-metric meta-evaluation. The TOFU scores predate the final-layer fix. One archived checkpoint (`simnpo_lr5e5_b35_a1_d1_g025_ep5`) used 50 prompts, with 49 eligible for UDS. The other 149 unlearned checkpoints used the 367-prompt set.
 
 ## 🔗 Related Sources
 
